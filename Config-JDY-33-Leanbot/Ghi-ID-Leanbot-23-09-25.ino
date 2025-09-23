@@ -1,4 +1,5 @@
-#define  LEANBOT_SHOW_VERSION
+ // 23/09/2025
+
 #include <Leanbot.h>
  
 String sendCommandF(const __FlashStringHelper* cmd) {
@@ -44,48 +45,17 @@ bool checkATisOK() {
   return response.startsWith(F( "+OK" ));
 }
  
-void beep() {
-  Leanbot.tone(440*4, 25);
-  delay(100);
-}
- 
-void beep_long() {
-  while(1)  {
-    beep();
-  }
-}
-    
-void return_MAC_BLE(){
-  String response = sendCommand( "AT+LADDR" ); // MAC SPP
-  response.remove(0, 7);                       // Remove string "AT+LADDR"
-  
-  Serial.println("MAC BLE: ");  
-  
-  Serial.print(response[0]);
-  Serial.print(response[1]);
-  Serial.print(":");
-  Serial.print(response[2]);
-  Serial.print(response[3]);
-  Serial.print(":");
-  Serial.print(response[4]);
-  Serial.print(response[5]);
-  Serial.print(":");
-  Serial.print(response[6]);
- 
-  char Buf[11];
-  response.toCharArray(Buf, 11);
-  char BLE = Buf[7]+1;                // BLE MAC[7] = SPP MAC[7] +1
-  Serial.print(BLE);
- 
-  Serial.print(":");
-  Serial.print(response[8]);
-  Serial.print(response[9]);
-  Serial.print(":");
-  Serial.print(response[10]);
-  Serial.print(response[11]);
-  Serial.println(); 
-}
-
+//void beep() {
+//  Leanbot.tone(440*4, 25);
+//  delay(100);
+//}
+// 
+//void beep_long() {
+//  while(1)  {
+//    beep();
+//  }
+//}
+//    
 
 void print_MAC_BLE(String name){
   String response = sendCommand( "AT+LADDR" ); // MAC SPP
@@ -127,11 +97,8 @@ bool printAndCheckConfig_JDY_33() {
   response   = sendCommandPrint( "AT+BAUD"    );
   isLeanbot &= response.startsWith(F( "+BAUD=8" ));
   
-  return_MAC_BLE();
-  
   response   = sendCommandPrint( "AT+NAME"    );
   isLeanbot &= response.startsWith(F( "+NAME=Leanbot " )) ;
-  return_MAC_BLE();
   
   response   = sendCommandPrint( "AT+NAMB"    );
   isLeanbot &= response.startsWith(F( "+NAMB=Leanbot " )) ; 
@@ -180,7 +147,7 @@ bool checkJDY33()  {
   else if( response.startsWith(F( "+VERSION=JDY-33-V2.23" ))) { return isJDY33; } // Version 2.23, next step Config 
   else  {                                                                         // Version other, stop Config  
     Serial.println("Wrong version - DO NOT USE");
-    beep_long();                                                                  // Keep beep, stop Config
+//    beep_long();                                                                  // Keep beep, stop Config
   }
 }
  
@@ -190,7 +157,44 @@ void waitForEnter() {
     response = Serial.readStringUntil('\n'); 
   }
 }
+
+bool checkNumber (String name){
+  if ( name.length() != 6) return false;
+  for (int i = 0; i < 6; i++) {   
+     if( ! isDigit(name.charAt(i)) ) return false; 
+  }
+  return true; 
+}
+
+
+String waitResponse() {
+  while( ! Serial.available() );
+  static String response; 
+  response = Serial.readStringUntil('\n'); 
+  response.trim();
+  return response; 
+}
+
+
+String getName() {
  
+  while(true){
+    Serial.println();
+    Serial.println( ">> Send new name is 6 Number" ); 
+    
+    String name = waitResponse();                               
+
+   // if( name.length() == 0 ) return name = idRandom();
+   
+    if( checkNumber(name) ){
+      return name;
+    } else {
+      Serial.println();
+      Serial.println( "Name is wrong, resend" );
+    }
+  }
+}
+
 void setnewConfig_JDY_33(String name)  {
   sendCommand  ( "AT+PIN1234" );  
   sendCommand  ( "AT+ENLOG0" );  
@@ -198,9 +202,9 @@ void setnewConfig_JDY_33(String name)  {
   sendCommand2 ( "AT+NAMBLeanbot " , name + " BLE");  
 }
  
-String idRandom() {
-  return String(random(100000, 1000000)); // id 6 Number
-}
+//String idRandom() {
+//  return String(random(100000, 1000000)); // id 6 Number
+//}
  
 void setColor(CRGB Color) {       // Set color led RGB
   LbRGB.fillColor(Color);             
@@ -209,13 +213,13 @@ void setColor(CRGB Color) {       // Set color led RGB
  
 void setup() {
   Leanbot.begin();
-  randomSeed(analogRead(0));
+  //randomSeed(analogRead(0));
  
   if ( ! checkATisOK() ) {
     if ( ! setBaud115200() ) { 
       setColor(CRGB::Red);        // Red Can't find Baudrate
       Serial.println("\r\n>> STOP : Can't find Baudrate");
-      beep_long();                // Keep beep, stop Config
+//      beep_long();                // Keep beep, stop Config
     }
   } else {
     Serial.println();
@@ -225,7 +229,7 @@ void setup() {
   if ( ! checkJDY33() ) {
     setColor(CRGB::Red);         // Red not JDY-33 
     Serial.println("\r\n>> STOP : JDY-33 not found");
-    beep_long();                 // Keep beep, stop Config
+//    beep_long();                 // Keep beep, stop Config
   }
   
   Serial.println();
@@ -238,25 +242,24 @@ void setup() {
   Serial.println( isLeanbot );
  
   if ( isLeanbot ) {
-    setColor(CRGB::Green);      // Green isLeanbot = 1
-    beep();
-//    isLeanbot = printAndCheckConfig_JDY_33();    
-//    print_MAC_BLE(name);
+    setColor(CRGB::Green);     // Green isLeanbot = 1
+//    beep();
     Serial.println();  
+    String status = getStatus();
+    waitForEnter();     // wait receive ENTER from serial;
     Serial.println( ">> End" );
     return;
   }
  
  setColor(CRGB::Yellow);        // Yellow isLeanbot = 0
     
- String name = idRandom();
+ String name = getName();
  Serial.println();
  Serial.println( ">> Send ENTER to config Leanbot " + name); 
  
- waitForEnter();     // wait receive ENTER from serial;
- 
- Serial.println();  
- Serial.println(">> ENTER received ");
+// waitForEnter();     // wait receive ENTER from serial;
+// Serial.println();  
+// Serial.println(">> ENTER received ");
  
 //  newConfig
   setnewConfig_JDY_33(name);
@@ -276,15 +279,81 @@ void setup() {
     
   if ( isLeanbot ) {
     setColor(CRGB::Green);     // Green isLeanbot = 1
-    beep();
+//    beep();
     Serial.println();  
+    String status = getStatus();
+    waitForEnter();     // wait receive ENTER from serial;
     Serial.println( ">> End" );
     return;
   } else {
     setColor(CRGB::Red);        // Red not JDY-33
     Serial.println(">> Can't Config Leanbot");
-    beep_long();                // Keep beep, stop Config
+//    beep_long();                // Keep beep, stop Config
   }
 }
  
 void loop(){}
+
+
+String getStatus() {
+ 
+  while(true){
+    Serial.println();
+    Serial.println( ">> Send Status" ); 
+    
+    String status = waitResponse();                               
+
+    if( status.length() == 0 ) return;
+   
+    if( status == "RESET" ){
+      Reset_JDY();
+    } else {
+      Serial.println();
+      Serial.println( "Wrong status, resend" );
+    }
+  }
+}
+
+
+void Reset_JDY(){
+  sendCommandPrint("AT+DEFAULT");
+  delay(1000);
+  sendCommandPrint("AT+RESET");
+  delay(1000);  
+
+  printAndCheckConfig_JDY_33();
+  
+  Serial.println(">> Done Reset");
+
+}
+  
+//void return_MAC_BLE(){
+//  String response = sendCommand( "AT+LADDR" ); // MAC SPP
+//  response.remove(0, 7);                       // Remove string "AT+LADDR"
+//  
+//  Serial.println("MAC BLE: ");  
+//  
+//  Serial.print(response[0]);
+//  Serial.print(response[1]);
+//  Serial.print(":");
+//  Serial.print(response[2]);
+//  Serial.print(response[3]);
+//  Serial.print(":");
+//  Serial.print(response[4]);
+//  Serial.print(response[5]);
+//  Serial.print(":");
+//  Serial.print(response[6]);
+// 
+//  char Buf[11];
+//  response.toCharArray(Buf, 11);
+//  char BLE = Buf[7]+1;                // BLE MAC[7] = SPP MAC[7] +1
+//  Serial.print(BLE);
+// 
+//  Serial.print(":");
+//  Serial.print(response[8]);
+//  Serial.print(response[9]);
+//  Serial.print(":");
+//  Serial.print(response[10]);
+//  Serial.print(response[11]);
+//  Serial.println(); 
+//}
